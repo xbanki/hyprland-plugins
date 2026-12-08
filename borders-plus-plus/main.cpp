@@ -27,6 +27,17 @@ static void onNewWindow(PHLWINDOW window) {
     HyprlandAPI::addWindowDecoration(PHANDLE, window, makeShared<CBordersPlusPlus>(window));
 }
 
+static void onUpdateWindowRules(PHLWINDOW window) {
+    const auto& DECOS  = window->presentation().decorations();
+    const auto  DECOIT = std::ranges::find_if(DECOS, [](const auto& d) { return d->getDisplayName() == "Borders++"; });
+
+    if (DECOIT == DECOS.end())
+        return;
+
+    dc<CBordersPlusPlus*>((*DECOIT).get())->updateRules();
+    window->updateWindowData();
+}
+
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
 
@@ -43,18 +54,25 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         makeShared<Config::Values::CIntValue>("plugin:borders-plus-plus:add_borders", "How many extra borders to draw", 1, Config::Values::SIntValueOptions{.min = 0, .max = 9});
     vars.naturalRounding = makeShared<Config::Values::CBoolValue>("plugin:borders-plus-plus:natural_rounding", "Use the window's original rounding", true);
 
+    vars.noBordersRuleIdx = Desktop::Rule::windowEffects()->registerEffect("borders-plus-plus:no_borders");
+
     HyprlandAPI::addConfigValueV2(PHANDLE, vars.addBorders);
     HyprlandAPI::addConfigValueV2(PHANDLE, vars.naturalRounding);
 
     static std::array<std::string, 9> borderColorNames;
     static std::array<std::string, 9> borderSizeNames;
+    static std::array<std::string, 9> noBorderNames;
 
     for (size_t i = 0; i < 9; ++i) {
         borderColorNames[i] = "plugin:borders-plus-plus:col.border_" + std::to_string(i + 1);
         borderSizeNames[i]  = "plugin:borders-plus-plus:border_size_" + std::to_string(i + 1);
 
+        noBorderNames[i] = "borders-plus-plus:no_border_" + std::to_string(i + 1);
+
         vars.borderColors[i] = makeShared<Config::Values::CColorValue>(borderColorNames[i].c_str(), "Color of the extra border", 0xee000000);
         vars.borderSizes[i]  = makeShared<Config::Values::CIntValue>(borderSizeNames[i].c_str(), "Size of the extra border", -1);
+
+        vars.noBorderRuleIdx[i] = Desktop::Rule::windowEffects()->registerEffect(noBorderNames[i].c_str());
 
         HyprlandAPI::addConfigValueV2(PHANDLE, vars.borderColors[i]);
         HyprlandAPI::addConfigValueV2(PHANDLE, vars.borderSizes[i]);
@@ -62,7 +80,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     HyprlandAPI::reloadConfig();
 
-    static auto P = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
+    static auto P  = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
+    static auto P2 = Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); });
 
     // add deco to existing windows
     for (auto& w : Desktop::windowState()->windows()) {
@@ -70,6 +89,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             continue;
 
         HyprlandAPI::addWindowDecoration(PHANDLE, w, makeShared<CBordersPlusPlus>(w));
+
+        onUpdateWindowRules(w);
     }
 
     HyprlandAPI::addNotification(PHANDLE, "[borders-plus-plus] Initialized successfully!", CHyprColor{0.2, 1.0, 0.2, 1.0}, 5000);
@@ -79,4 +100,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
 APICALL EXPORT void PLUGIN_EXIT() {
     g_pHyprRenderer->context().m_pass.removeAllOfType("CBorderPPPassElement");
+
+    Desktop::Rule::windowEffects()->unregisterEffect(vars.noBordersRuleIdx);
+    for (const auto& idx : vars.noBorderRuleIdx)
+        Desktop::Rule::windowEffects()->unregisterEffect(idx);
 }

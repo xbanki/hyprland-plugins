@@ -10,6 +10,9 @@
 inline HANDLE PHANDLE = nullptr;
 
 struct SVars {
+    uint32_t                                       noBordersRuleIdx;
+    std::array<uint32_t, 9>                        noBorderRuleIdx;
+
     SP<Config::Values::CIntValue>                  addBorders;
     SP<Config::Values::CBoolValue>                 naturalRounding;
     std::array<SP<Config::Values::CColorValue>, 9> borderColors;

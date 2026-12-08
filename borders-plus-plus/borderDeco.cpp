@@ -3,9 +3,11 @@
 #include <algorithm>
 
 #include <hyprland/src/Compositor.hpp>
+#include <hyprland/src/desktop/rule/windowRule/WindowRule.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/helpers/math/CornerRadii.hpp>
+#include <hyprland/src/helpers/MiscFunctions.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprutils/memory/Casts.hpp>
 using namespace Hyprutils::Memory;
@@ -39,6 +41,9 @@ SDecorationPositioningInfo CBordersPlusPlus::getPositioningInfo() {
         double size = 0;
 
         for (size_t i = 0; i < borderCount(); ++i) {
+            if (!borderEnabled(i))
+                continue;
+
             size += vars.borderSizes[i]->value();
         }
 
@@ -66,6 +71,32 @@ eDecorationLayer CBordersPlusPlus::getDecorationLayer() {
 
 std::string CBordersPlusPlus::getDisplayName() {
     return "Borders++";
+}
+
+bool CBordersPlusPlus::borderEnabled(size_t i) const {
+    return !m_bNoBorders && !m_bNoBorder[i];
+}
+
+void CBordersPlusPlus::updateRules() {
+    const auto PWINDOW       = m_pWindow.lock();
+    const auto prevNoBorders = m_bNoBorders;
+    const auto prevNoBorder  = m_bNoBorder;
+
+    m_bNoBorders = false;
+    m_bNoBorder  = {};
+
+    if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(vars.noBordersRuleIdx))
+        m_bNoBorders = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(vars.noBordersRuleIdx)->effect);
+
+    for (size_t i = 0; i < m_bNoBorder.size(); ++i) {
+        if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(vars.noBorderRuleIdx[i]))
+            m_bNoBorder[i] = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(vars.noBorderRuleIdx[i])->effect);
+    }
+
+    if (prevNoBorders != m_bNoBorders || prevNoBorder != m_bNoBorder) {
+        damageEntire();
+        g_pDecorationPositioner->repositionDeco(this);
+    }
 }
 
 void CBordersPlusPlus::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) {
@@ -117,17 +148,25 @@ void CBordersPlusPlus::drawPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor
     double fullThickness = 0;
 
     for (size_t i = 0; i < BORDERS; ++i) {
+        if (!borderEnabled(i))
+            continue;
+
         const int THISBORDERSIZE = vars.borderSizes[i]->value() == -1 ? *PBORDERSIZE : vars.borderSizes[i]->value();
         fullThickness += THISBORDERSIZE;
     }
 
     fullBox.expand(-fullThickness).scale(pMonitor->m_scale).round();
 
+    int lastDrawn = -1;
+
     for (size_t i = 0; i < BORDERS; ++i) {
-        const int PREVBORDERSIZESCALED = i == 0 ? 0 : (vars.borderSizes[i - 1]->value() == -1 ? *PBORDERSIZE : vars.borderSizes[i - 1]->value()) * pMonitor->m_scale;
+        if (!borderEnabled(i))
+            continue;
+
+        const int PREVBORDERSIZESCALED = lastDrawn < 0 ? 0 : (vars.borderSizes[lastDrawn]->value() == -1 ? *PBORDERSIZE : vars.borderSizes[lastDrawn]->value()) * pMonitor->m_scale;
         const int THISBORDERSIZE       = vars.borderSizes[i]->value() == -1 ? *PBORDERSIZE : vars.borderSizes[i]->value();
 
-        if (i != 0) {
+        if (lastDrawn >= 0) {
             rounding = !rounding.isRounded() ? Math::SCornerRadii{0.F} : rounding.expanded(PREVBORDERSIZESCALED);
             fullBox.x -= PREVBORDERSIZESCALED;
             fullBox.y -= PREVBORDERSIZESCALED;
@@ -146,6 +185,8 @@ void CBordersPlusPlus::drawPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor
                                                                        .borderSize    = THISBORDERSIZE,
                                                                        .a             = a,
                                                                        .outerRound    = NATURALROUND ? ORIGINALROUND : Math::SCornerRadii{-1.F}});
+
+        lastDrawn = i;
     }
 
     m_seExtents = {{fullThickness, fullThickness}, {fullThickness, fullThickness}};

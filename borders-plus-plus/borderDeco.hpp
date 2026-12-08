@@ -27,20 +27,27 @@ class CBordersPlusPlus : public IHyprWindowDecoration {
 
     virtual std::string                getDisplayName();
 
+    void                               updateRules();
+
   private:
-    void         drawPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a);
+    void                drawPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a);
 
-    SBoxExtents  m_seExtents;
+    bool                borderEnabled(size_t i) const;
 
-    PHLWINDOWREF m_pWindow;
+    SBoxExtents         m_seExtents;
 
-    CBox         m_bLastRelativeBox;
-    CBox         m_bAssignedGeometry;
+    PHLWINDOWREF        m_pWindow;
 
-    Vector2D     m_lastWindowPos;
-    Vector2D     m_lastWindowSize;
+    CBox                m_bLastRelativeBox;
+    CBox                m_bAssignedGeometry;
 
-    double       m_fLastThickness = 0;
+    Vector2D            m_lastWindowPos;
+    Vector2D            m_lastWindowSize;
+
+    double              m_fLastThickness = 0;
+
+    bool                m_bNoBorders = false;
+    std::array<bool, 9> m_bNoBorder  = {};
 
     friend class CBorderPPPassElement;
 };
