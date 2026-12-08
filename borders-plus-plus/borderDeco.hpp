@@ -27,7 +27,7 @@ class CBordersPlusPlus : public IHyprWindowDecoration {
 
     virtual std::string                getDisplayName();
 
-    void                               updateRules();
+    void                               updateRules() const;
 
   private:
     void                drawPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a);
