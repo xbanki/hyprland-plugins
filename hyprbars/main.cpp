@@ -165,11 +165,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         throw std::runtime_error("[hb] Version mismatch");
     }
 
-    g_pGlobalState                  = makeUnique<SGlobalState>();
-    g_pGlobalState->nobarRuleIdx    = Desktop::Rule::windowEffects()->registerEffect("hyprbars:no_bar", makeShared<Config::Values::CStringValue>("hyprbars:no_bar", "", ""));
-    g_pGlobalState->barColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_color", makeShared<Config::Values::CStringValue>("hyprbars:bar_color", "", ""));
-    g_pGlobalState->titleColorRuleIdx =
-        Desktop::Rule::windowEffects()->registerEffect("hyprbars:title_color", makeShared<Config::Values::CStringValue>("hyprbars:title_color", "", ""));
+    g_pGlobalState                    = makeUnique<SGlobalState>();
+    g_pGlobalState->nobarRuleIdx      = Desktop::Rule::windowEffects()->registerEffect("hyprbars:no_bar");
+    g_pGlobalState->barColorRuleIdx   = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_color");
+    g_pGlobalState->titleColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:title_color");
 
     static auto P  = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
     static auto P3 = Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); });
